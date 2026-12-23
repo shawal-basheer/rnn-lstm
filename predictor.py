@@ -1,70 +1,42 @@
-# predictor.py - Input and output logic for the demo app
-#
-# Plain functions only. There is no Flask or TensorFlow in this file,
-# so the tests can run without the web server or the trained model.
+import re
 
 import numpy as np
 
 
-def words_to_ids(words, word_index, num_words, oov_token="<OOV>"):
-    """
-    Turn typed words into token IDs.
+def split_words(text):
+    text = text.lower()
+    text = re.sub(r"https?://\S+", " ", text)
+    text = re.sub(r"[^a-zåäöé0-9]+", " ", text)
+    return text.split()
 
-    words      : list of strings
-    word_index : dict from the tokenizer, word -> ID
-    num_words  : the tokenizer's vocabulary cap
-    oov_token  : the entry that stands for "unknown word"
 
-    Returns two lists: (ids, unknown_words)
-    """
-    # Step 2 encoded every unknown word with this ID during training,
-    # so the model should see the same ID here.
-    oov_id = word_index[oov_token]
-
+def words_to_ids(words, word_index, num_words):
+    oov_id = word_index["<OOV>"]
     ids = []
-    unknown_words = []
+    unknown = []
 
     for word in words:
-        word_id = word_index.get(word.lower())
-
-        # word_index holds every word in the corpus, also the rare ones.
-        # Only IDs below num_words were used in training, so a higher
-        # ID counts as unknown too.
+        word_id = word_index.get(word)
+        # words outside the top num_words were never seen in training
         if word_id is None or word_id >= num_words:
             ids.append(oov_id)
-            unknown_words.append(word)
+            unknown.append(word)
         else:
             ids.append(word_id)
 
-    return ids, unknown_words
+    return ids, unknown
 
 
-def top_predictions(probs, id_to_word, top_n=5):
-    """
-    Pick the most likely next words from the model output.
+def top_predictions(probs, id_to_word, n=5):
+    results = []
 
-    probs      : one probability per word ID
-    id_to_word : dict, ID -> word
-    top_n      : how many predictions to return
-
-    Returns a list of {"word": ..., "prob": ...}, highest first.
-    prob is a percentage.
-    """
-    # argsort gives the IDs from lowest to highest probability,
-    # and [::-1] reverses that to highest first.
-    ranked_ids = np.argsort(probs)[::-1]
-
-    predictions = []
-    for word_id in ranked_ids:
-        # ID 0 is reserved for padding, it is never a real word
-        if word_id == 0:
+    for word_id in np.argsort(probs)[::-1]:
+        word = id_to_word.get(int(word_id))
+        if word is None or word == "<OOV>":
             continue
 
-        word = id_to_word.get(int(word_id), "<OOV>")
-        prob = float(probs[word_id]) * 100
-        predictions.append({"word": word, "prob": prob})
-
-        if len(predictions) == top_n:
+        results.append({"word": word, "prob": float(probs[word_id]) * 100})
+        if len(results) == n:
             break
 
-    return predictions
+    return results

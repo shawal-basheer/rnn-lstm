@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Swedish next-word prediction</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 640px;
+            margin: 60px auto;
+            padding: 0 20px;
+            color: #222;
+        }
+        h1 { font-size: 24px; margin-bottom: 4px; }
+        p { color: #666; margin-top: 0; }
+        textarea {
+            width: 100%;
+            box-sizing: border-box;
+            padding: 12px;
+            font-size: 18px;
+            font-family: inherit;
+            border: 1px solid #bbb;
+            border-radius: 6px;
+            resize: vertical;
+        }
+        #suggestions { margin-top: 16px; min-height: 44px; }
+        #suggestions button {
+            font-size: 17px;
+            padding: 8px 14px;
+            margin: 0 8px 8px 0;
+            border: 1px solid #bbb;
+            border-radius: 20px;
+            background: #f4f4f4;
+            cursor: pointer;
+        }
+        #suggestions button:hover { background: #e2e2e2; }
+        #suggestions small { color: #888; margin-left: 4px; }
+        #status { color: #666; font-size: 14px; }
+    </style>
+</head>
+<body>
+    <h1>Swedish next-word prediction</h1>
+    <p>An LSTM trained on Swedish news. Type a few words and end with a space.</p>
+
+    <textarea id="text" rows="3" placeholder="polisen söker efter en man " autofocus></textarea>
+    <div id="suggestions"></div>
+    <div id="status"></div>
+
+    <script>
+        const box = document.getElementById("text");
+        const suggestions = document.getElementById("suggestions");
+        const status = document.getElementById("status");
+        let latest = 0;
+
+        box.addEventListener("input", () => {
+            if (box.value.endsWith(" ")) predict();
+        });
+
+        box.addEventListener("keydown", (e) => {
+            if (e.key === "Enter") {
+                e.preventDefault();
+                predict();
+            }
+        });
+
+        async function predict() {
+            const id = ++latest;
+            const response = await fetch("/predict", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ text: box.value }),
+            });
+            const data = await response.json();
+
+            // a newer request was sent while this one was running
+            if (id !== latest) return;
+
+            suggestions.textContent = "";
+            if (data.words.length < 5) {
+                status.textContent = `Type ${5 - data.words.length} more word(s).`;
+                return;
+            }
+
+            for (const p of data.predictions) {
+                const button = document.createElement("button");
+                button.textContent = p.word;
+                const prob = document.createElement("small");
+                prob.textContent = p.prob.toFixed(1) + "%";
+                button.append(prob);
+                button.addEventListener("click", () => addWord(p.word));
+                suggestions.append(button);
+            }
+
+            status.textContent = data.unknown.length
+                ? `Not in the vocabulary: ${data.unknown.join(", ")}`
+                : "";
+        }
+
+        function addWord(word) {
+            if (box.value && !box.value.endsWith(" ")) box.value += " ";
+            box.value += word + " ";
+            box.focus();
+            predict();
+        }
+    </script>
+</body>
+</html>
