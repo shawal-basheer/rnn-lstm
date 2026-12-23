@@ -32,6 +32,8 @@ import numpy as np
 import tensorflow as tf
 from tensorflow.keras.models import load_model
 
+from predictor import words_to_ids
+
 os.environ["TF_CPP_MIN_LOG_LEVEL"] = "2"
 
 # ------------------------------------------------------------------
@@ -144,11 +146,12 @@ def predict_next_word(input_words: list, top_n: int = 3, temperature: float = 1.
         raise ValueError("Please provide exactly 5 words.")
 
     # Convert words to their integer IDs
-    # Unknown words get ID 0 (OOV token)
-    token_ids = []
-    for w in input_words:
-        idx = tokenizer.word_index.get(w.lower(), 0)
-        token_ids.append(idx)
+    # Unknown words get the <OOV> ID, the same as during training
+    token_ids, unknown_words = words_to_ids(
+        input_words, tokenizer.word_index, tokenizer.num_words
+    )
+    if unknown_words:
+        print(f"\n  Not in the vocabulary: {', '.join(unknown_words)}")
 
     # Reshape to (1, 5) - model expects a batch
     X = np.array([token_ids])

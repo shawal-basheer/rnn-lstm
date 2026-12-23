@@ -1,0 +1,10 @@
+# Needed to run the project
+tensorflow
+pandas
+numpy
+scikit-learn
+flask
+
+# Needed for the checks that also run in CI
+pytest
+flake8

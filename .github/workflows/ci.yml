@@ -12,18 +12,21 @@ jobs:
 
     steps:
       - name: Get the code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.11"
 
-      - name: Install the checking tool
-        run: pip install flake8
+      - name: Install the checking tools
+        run: pip install flake8 pytest numpy
 
       - name: Check every Python file compiles
         run: python -m compileall -q .
 
       - name: Check for serious code errors
         run: flake8 . --select=E9,F63,F7,F82 --show-source
+
+      - name: Run the tests
+        run: python -m pytest tests
