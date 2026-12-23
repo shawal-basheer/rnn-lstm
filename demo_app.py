@@ -1,5 +1,5 @@
-# simple_web_demo.py - Simple Web Demo with One Text Box
-# Run with: py -3.11 simple_web_demo.py
+# demo_app.py - Simple Web Demo with One Text Box
+# Run with: py -3.11 demo_app.py
 # Open: http://localhost:5000
 
 import os
@@ -7,8 +7,12 @@ import pickle
 import numpy as np
 from flask import Flask, request, render_template_string, jsonify
 
+from predictor import top_predictions, words_to_ids
+
 os.environ["TF_CPP_MIN_LOG_LEVEL"] = "3"
 from tensorflow.keras.models import load_model
+
+SEQUENCE_LEN = 5  # the model was trained on 5 words of input
 
 # Load model and tokenizer
 print("Loading model...")
@@ -100,6 +104,14 @@ HTML = """
             border-radius: 5px;
             display: none;
         }
+        .notice {
+            color: #7a4f01;
+            margin-top: 15px;
+            padding: 10px;
+            background-color: #fff4e5;
+            border-radius: 5px;
+            display: none;
+        }
         .prediction-item {
             margin-bottom: 15px;
             padding: 10px;
@@ -140,7 +152,7 @@ HTML = """
         <h1>🇸🇪 Swedish Next-Word Predictor</h1>
         <div class="subtitle">LSTM Neural Network on Swedish News Corpus</div>
 
-        <label>Enter 5 Swedish words (separated by spaces):</label>
+        <label for="words">Enter at least 5 Swedish words (the last 5 are used):</label>
         <input type="text" id="words" placeholder="e.g. jag tycker om te och" />
         <button onclick="predict()">Predict Next Word</button>
 
@@ -151,6 +163,7 @@ HTML = """
             <h3>Top 5 Predictions:</h3>
             <div id="predictions"></div>
             <div class="input-echo" id="inputEcho"></div>
+            <div class="notice" id="unknown"></div>
         </div>
     </div>
 
@@ -162,21 +175,32 @@ HTML = """
             }
         });
 
+        // Add one <span> to a row. textContent shows the text as plain
+        // text, so a word can never be run as HTML.
+        function addSpan(row, className, text) {
+            const span = document.createElement('span');
+            span.className = className;
+            span.textContent = text;
+            row.append(span, ' ');
+        }
+
         async function predict() {
             const input = document.getElementById('words').value.trim().toLowerCase();
             const errorEl = document.getElementById('error');
             const resultsEl = document.getElementById('results');
             const spinnerEl = document.getElementById('spinner');
             const predictionsEl = document.getElementById('predictions');
+            const unknownEl = document.getElementById('unknown');
 
             // Hide previous results
             errorEl.style.display = 'none';
             resultsEl.style.display = 'none';
+            unknownEl.style.display = 'none';
 
-            // Split and validate
-            const words = input.split(/\s+/);
-            if (words.length !== 5 || !input) {
-                errorEl.textContent = `Error: You entered ${words.length} words, need exactly 5.`;
+            // Split and validate (an empty box counts as 0 words)
+            const words = input ? input.split(/\\s+/) : [];
+            if (words.length < 5) {
+                errorEl.textContent = `Error: You entered ${words.length} words, need at least 5.`;
                 errorEl.style.display = 'block';
                 return;
             }
@@ -201,16 +225,26 @@ HTML = """
                 }
 
                 // Show predictions
-                predictionsEl.innerHTML = data.predictions.map((item, i) => `
-                    <div class="prediction-item">
-                        <span class="rank">#${i + 1}</span> 
-                        <span class="word">${item.word}</span> 
-                        <span class="prob">${item.prob.toFixed(2)}%</span>
-                    </div>
-                `).join('');
+                predictionsEl.textContent = '';
+                data.predictions.forEach((item, i) => {
+                    const row = document.createElement('div');
+                    row.className = 'prediction-item';
+                    addSpan(row, 'rank', `#${i + 1}`);
+                    addSpan(row, 'word', item.word);
+                    addSpan(row, 'prob', `${item.prob.toFixed(2)}%`);
+                    predictionsEl.appendChild(row);
+                });
 
-                document.getElementById('inputEcho').textContent = 
-                    `Input: ${words.join(' ')} → ?`;
+                // Show the 5 words the server really used
+                document.getElementById('inputEcho').textContent =
+                    `Input: ${data.words.join(' ')} → ?`;
+
+                if (data.unknown_words.length > 0) {
+                    unknownEl.textContent =
+                        `Not in the vocabulary: ${data.unknown_words.join(', ')}. ` +
+                        'The prediction may be less reliable.';
+                    unknownEl.style.display = 'block';
+                }
 
                 resultsEl.style.display = 'block';
 
@@ -234,27 +268,33 @@ def index():
 
 @app.route("/predict", methods=["POST"])
 def predict():
-    data = request.get_json()
-    words = data.get("words", [])
+    # silent=True gives None instead of an exception when the body is
+    # missing or is not valid JSON
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"error": "Send a JSON body with a list of words"}), 400
 
-    if len(words) != 5:
-        return jsonify({"error": f"Expected 5 words, got {len(words)}"})
+    words = data.get("words")
+    if not isinstance(words, list) or not all(isinstance(w, str) for w in words):
+        return jsonify({"error": "'words' must be a list of strings"}), 400
 
-    # Convert words to token IDs
-    ids = [tokenizer.word_index.get(w.lower(), 0) for w in words]
+    if len(words) < SEQUENCE_LEN:
+        return jsonify({"error": f"Need at least {SEQUENCE_LEN} words, got {len(words)}"}), 400
+
+    # A longer sentence is fine, the model only looks at the last 5 words
+    words = words[-SEQUENCE_LEN:]
+
+    ids, unknown_words = words_to_ids(words, tokenizer.word_index, tokenizer.num_words)
     X = np.array([ids])
 
     # Get predictions
     probs = model.predict(X, verbose=0)[0]
-    top5_idx = np.argsort(probs)[-5:][::-1]
 
-    predictions = []
-    for idx in top5_idx:
-        word = id_to_word.get(idx, "<OOV>")
-        prob = float(probs[idx]) * 100
-        predictions.append({"word": word, "prob": prob})
-
-    return jsonify({"predictions": predictions})
+    return jsonify({
+        "words": words,
+        "unknown_words": unknown_words,
+        "predictions": top_predictions(probs, id_to_word),
+    })
 
 if __name__ == "__main__":
     app.run(debug=False, port=5000)
