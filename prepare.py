@@ -1,4 +1,4 @@
-import pickle
+import json
 
 import numpy as np
 from tensorflow.keras.preprocessing.text import Tokenizer
@@ -41,7 +41,9 @@ np.savez(
     X_train=X[2 * n:], y_train=y[2 * n:],
 )
 
-with open("tokenizer.pkl", "wb") as f:
-    pickle.dump(tokenizer, f)
+# only the words the model knows, so the file stays small
+word_index = {w: i for w, i in tokenizer.word_index.items() if i < VOCAB}
+with open("vocab.json", "w", encoding="utf-8") as f:
+    json.dump({"num_words": VOCAB, "word_index": word_index}, f, ensure_ascii=False)
 
-print("Saved data.npz and tokenizer.pkl")
+print("Saved data.npz and vocab.json")
