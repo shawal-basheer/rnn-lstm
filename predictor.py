@@ -27,12 +27,12 @@ def words_to_ids(words, word_index, num_words):
     return ids, unknown
 
 
-def top_predictions(probs, id_to_word, n=5):
+def top_predictions(probs, id_to_word, n=5, prefix=""):
     results = []
 
     for word_id in np.argsort(probs)[::-1]:
         word = id_to_word.get(int(word_id))
-        if word is None or word == "<OOV>":
+        if word is None or word == "<OOV>" or not word.startswith(prefix):
             continue
 
         results.append({"word": word, "prob": float(probs[word_id]) * 100})

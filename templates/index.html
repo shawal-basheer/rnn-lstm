@@ -41,7 +41,7 @@
 </head>
 <body>
     <h1>Swedish next-word prediction</h1>
-    <p>An LSTM trained on Swedish news. Type a few words and end with a space.</p>
+    <p>An LSTM trained on Swedish news. Start typing and the suggestions update as you go.</p>
 
     <textarea id="text" rows="3" placeholder="polisen söker efter en man " autofocus></textarea>
     <div id="suggestions"></div>
@@ -52,15 +52,19 @@
         const suggestions = document.getElementById("suggestions");
         const status = document.getElementById("status");
         let latest = 0;
+        let timer;
+        let best = null;
 
         box.addEventListener("input", () => {
-            if (box.value.endsWith(" ")) predict();
+            // wait until typing pauses for a moment
+            clearTimeout(timer);
+            timer = setTimeout(predict, 150);
         });
 
         box.addEventListener("keydown", (e) => {
             if (e.key === "Enter") {
                 e.preventDefault();
-                predict();
+                if (best) addWord(best);
             }
         });
 
@@ -77,10 +81,7 @@
             if (id !== latest) return;
 
             suggestions.textContent = "";
-            if (data.words.length < 5) {
-                status.textContent = `Type ${5 - data.words.length} more word(s).`;
-                return;
-            }
+            best = data.predictions.length ? data.predictions[0].word : null;
 
             for (const p of data.predictions) {
                 const button = document.createElement("button");
@@ -92,12 +93,18 @@
                 suggestions.append(button);
             }
 
-            status.textContent = data.unknown.length
-                ? `Not in the vocabulary: ${data.unknown.join(", ")}`
-                : "";
+            if (data.prefix && !data.predictions.length) {
+                status.textContent = `No words starting with "${data.prefix}"`;
+            } else if (data.unknown.length) {
+                status.textContent = `Not in the vocabulary: ${data.unknown.join(", ")}`;
+            } else {
+                status.textContent = "";
+            }
         }
 
         function addWord(word) {
+            // replace a half-typed word, otherwise add after a space
+            box.value = box.value.replace(/[\p{L}\p{N}]+$/u, "");
             if (box.value && !box.value.endsWith(" ")) box.value += " ";
             box.value += word + " ";
             box.focus();

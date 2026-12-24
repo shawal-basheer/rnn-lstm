@@ -69,6 +69,6 @@ python evaluate.py
 python app.py
 ```
 
-Then open http://localhost:5000, type at least five words and end with a space. Click a suggestion to add it.
+Then open http://localhost:5000 and start typing. Suggestions update as you type, and while you are in the middle of a word they only show words starting with those letters. Click a suggestion or press Enter to add the top one. If there are fewer than five words, the missing ones at the start are filled with padding (ID 0).
 
 Run the tests with `python -m pytest tests`.
