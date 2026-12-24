@@ -7,7 +7,7 @@ An LSTM that reads five Swedish words and guesses the next one. It is trained on
 | File | What it does |
 | --- | --- |
 | `clean.py` | Reads the corpus, cleans each sentence and writes `corpus.txt` |
-| `prepare.py` | Builds the vocabulary and the 5 word to 1 word training examples |
+| `prepare.py` | Builds the vocabulary (`vocab.json`) and the 5 word to 1 word training examples |
 | `train.py` | Builds and trains the model |
 | `evaluate.py` | Accuracy on the test set and a few example predictions |
 | `app.py` | Flask web app with live predictions |
@@ -58,17 +58,35 @@ Some examples from evaluate.py:
 
 Validation accuracy was still going up slightly at the last epoch, so more epochs or a bigger model would probably help a bit.
 
-## Running it
+## Trying the demo
+
+You don't need to train anything to try it. The trained model is attached to the v1.0 release. This was tested with Python 3.12.
 
 ```
+git clone https://github.com/shawal-basheer/rnn-lstm.git
+cd rnn-lstm
 pip install -r requirements.txt
+```
+
+Download `model.keras` and `vocab.json` from https://github.com/shawal-basheer/rnn-lstm/releases/tag/v1.0 and put them in the `rnn-lstm` folder. Then run
+
+```
+python app.py
+```
+
+and open http://localhost:5000. Suggestions update as you type, and while you are in the middle of a word they only show words starting with those letters. Click a suggestion or press Enter to add the top one. If there are fewer than five words, the missing ones at the start are filled with padding (ID 0).
+
+## Training it yourself
+
+Download the data as described above, then
+
+```
 python clean.py
 python prepare.py
 python train.py
 python evaluate.py
-python app.py
 ```
 
-Then open http://localhost:5000 and start typing. Suggestions update as you type, and while you are in the middle of a word they only show words starting with those letters. Click a suggestion or press Enter to add the top one. If there are fewer than five words, the missing ones at the start are filled with padding (ID 0).
+`prepare.py` writes `vocab.json` and `train.py` writes `model.keras`, so the app uses your own model after that. Training took about 10 hours on a laptop CPU.
 
 Run the tests with `python -m pytest tests`.

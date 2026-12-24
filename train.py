@@ -1,4 +1,4 @@
-import pickle
+import json
 
 import numpy as np
 from tensorflow.keras import Input, Sequential
@@ -7,10 +7,8 @@ from tensorflow.keras.layers import LSTM, Dense, Dropout, Embedding
 from tensorflow.keras.metrics import SparseTopKCategoricalAccuracy
 
 data = np.load("data.npz")
-with open("tokenizer.pkl", "rb") as f:
-    tokenizer = pickle.load(f)
-
-vocab = tokenizer.num_words
+with open("vocab.json", encoding="utf-8") as f:
+    vocab = json.load(f)["num_words"]
 print(f"Training on {len(data['X_train']):,} sequences")
 
 model = Sequential([
