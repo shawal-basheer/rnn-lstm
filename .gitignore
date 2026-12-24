@@ -1,6 +1,11 @@
+*.bz2
+corpus.txt
+*.npz
 *.npy
 *.pkl
 *.keras
 *.csv
-cleaned_corpus.txt
+__pycache__/
+.pytest_cache/
 .vscode/
+*.log

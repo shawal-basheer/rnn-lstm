@@ -1,71 +1,74 @@
-# RNN Next-Word Prediction - DT086A Machine Learning
+# Swedish next-word prediction with an LSTM
 
-An LSTM model trained on Swedish news text that predicts the 6th word given the 5 words before it.
+An LSTM that reads five Swedish words and guesses the next one. It is trained on sentences from Swedish news sites, and there is a small web app where the suggestions update as you type.
 
-## Project structure
+## Files
 
-```
-rnn-lstm/
-├── step1_data_cleaning.py     Load, clean and save the corpus
-├── step2_preprocessing.py     Tokenize, build sequences, split
-├── step3_model.py             Build and train the LSTM
-├── step4_evaluate.py          Evaluate and predict
-├── demo_app.py                Flask interface for live predictions
-├── cleaned_corpus.txt         Output of step 1 (gitignored, large)
-└── README.md
-```
+| File | What it does |
+| --- | --- |
+| `clean.py` | Reads the corpus, cleans each sentence and writes `corpus.txt` |
+| `prepare.py` | Builds the vocabulary and the 5 word to 1 word training examples |
+| `train.py` | Builds and trains the model |
+| `evaluate.py` | Accuracy on the test set and a few example predictions |
+| `app.py` | Flask web app with live predictions |
+| `predictor.py` | Shared helpers for splitting text, word IDs and top predictions |
+| `tests/` | Tests for `predictor.py` |
 
-## Pipeline
+## Data
 
-| #   | File                     | What it does                                                        |
-| --- | ------------------------ | ------------------------------------------------------------------- |
-| 1   | `step1_data_cleaning.py` | Strip HTML, remove junk characters, filter out very short texts     |
-| 2   | `step2_preprocessing.py` | Tokenize words, build 5-to-1 sequences, train/validation/test split |
-| 3   | `step3_model.py`         | Embedding + LSTM + Dense model, train and save weights              |
-| 4   | `step4_evaluate.py`      | Accuracy metrics and live next-word prediction                      |
+Web News 2013 (Webbnyheter 2013) from Språkbanken: about 1.3 million sentences and 22.6 million tokens from Swedish newspaper websites. The sentences are shuffled, so each sentence is used on its own.
 
-## Dataset
+Download `webbnyheter2013.xml.bz2` (652 MB) from https://sprakbanken.se/en/resources/webbnyheter2013 and put it in the project folder.
 
-Swedish news articles, 25,471 rows.
+Språkbanken (2024). Web News 2013 (updated: 2024-01-05). [Data set]. Enriched and distributed by Språkbanken. https://doi.org/10.23695/hq4f-1386. Licensed under CC BY 4.0.
 
-After cleaning: 23,058 articles, roughly 4 million tokens and about 228,000 unique words. The vocabulary is capped at the 20,000 most frequent words, with everything else mapped to an out-of-vocabulary token.
+## How it works
 
-## Approach
-
-Each article is turned into overlapping windows of six words. The first five are the input, the sixth is the target.
+Each sentence is lowercased and everything except letters and digits is removed. A window of six words slides over it, the first five are the input and the sixth is the target.
 
 ```
-"det är en riktig mastodonträttegång som inleds"
+polisen söker efter en man som
 
-X = [det, är, en, riktig, mastodonträttegång]   y = som
-X = [är, en, riktig, mastodonträttegång, som]   y = inleds
+X = [polisen, söker, efter, en, man]   y = som
 ```
 
-Targets are stored as plain integer word IDs rather than one-hot vectors. One-hot encoding 4 million sequences against a 20,000 word vocabulary would need roughly 587 GB of memory. Using `sparse_categorical_crossentropy` takes integer labels directly, which is the same computation with none of the cost.
+The vocabulary is the 20,000 most common words. Rarer words become `<OOV>`, and examples where the target is `<OOV>` are skipped because predicting "some unknown word" is not useful.
 
-The model is an embedding layer (100 dimensions), a single LSTM layer (64 units), a dense ReLU layer, dropout, and a softmax output over the full vocabulary.
+The model is an embedding layer (128), one LSTM layer (256 units), dropout and a softmax over the vocabulary. Targets are kept as integer IDs and the loss is `sparse_categorical_crossentropy`, so there is no need for huge one-hot vectors. 98% of the examples are used for training, 1% for validation and 1% for testing.
 
 ## Results
 
-Trained on a 50,000 sequence subsample of the 3.1 million available, on CPU.
+Trained for 10 epochs on about 10.5 million five-word windows from 1.1 million sentences, on a laptop CPU (about an hour per epoch).
 
-**Top-1 accuracy: 13.5%** on held-out test data.
+On the 105,490 held-out test windows:
 
-With 20,001 possible target words, random guessing gives 0.005%, so the model is roughly 2,700 times better than chance.
+| Metric | Value |
+| --- | --- |
+| Loss | 4.911 |
+| Top-1 accuracy | 20.2% |
+| Top-5 accuracy | 39.2% |
 
-The main limits are the subsample size and vocabulary sparsity rather than the architecture. Training on the full set with a GPU is the obvious next step, and would be where I would start if continuing this.
+Some examples from evaluate.py:
 
-## Requirements
+| Text | Top 5 next words |
+| --- | --- |
+| polisen söker efter en man | som, i, och, med, på |
+| regeringen har beslutat att | inte, ta, få, lägga, inleda |
+| enligt en ny undersökning från | som, den, och, en, är |
+
+Validation accuracy was still going up slightly at the last epoch, so more epochs or a bigger model would probably help a bit.
+
+## Running it
 
 ```
-pip install tensorflow pandas numpy scikit-learn flask
+pip install -r requirements.txt
+python clean.py
+python prepare.py
+python train.py
+python evaluate.py
+python app.py
 ```
 
-## Run order
+Then open http://localhost:5000, type at least five words and end with a space. Click a suggestion to add it.
 
-```
-python step1_data_cleaning.py
-python step2_preprocessing.py
-python step3_model.py
-python step4_evaluate.py
-```
+Run the tests with `python -m pytest tests`.
