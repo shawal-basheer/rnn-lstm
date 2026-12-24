@@ -2,10 +2,11 @@
 corpus.txt
 *.npz
 *.npy
-*.pkl
+vocab.json
 *.keras
 *.csv
 __pycache__/
 .pytest_cache/
 .vscode/
 *.log
+*.pkl

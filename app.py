@@ -1,5 +1,5 @@
+import json
 import os
-import pickle
 
 import numpy as np
 from flask import Flask, jsonify, render_template, request
@@ -10,9 +10,11 @@ os.environ["TF_CPP_MIN_LOG_LEVEL"] = "3"
 from tensorflow.keras.models import load_model  # noqa: E402
 
 model = load_model("model.keras")
-with open("tokenizer.pkl", "rb") as f:
-    tokenizer = pickle.load(f)
-id_to_word = {i: w for w, i in tokenizer.word_index.items()}
+with open("vocab.json", encoding="utf-8") as f:
+    vocab = json.load(f)
+word_index = vocab["word_index"]
+num_words = vocab["num_words"]
+id_to_word = {i: w for w, i in word_index.items()}
 
 app = Flask(__name__)
 
@@ -40,7 +42,7 @@ def predict():
         return jsonify({"words": [], "prefix": "", "unknown": [], "predictions": []})
 
     words = words[-5:]
-    ids, unknown = words_to_ids(words, tokenizer.word_index, tokenizer.num_words)
+    ids, unknown = words_to_ids(words, word_index, num_words)
     # fewer than 5 words: fill the start with padding
     ids = [0] * (5 - len(ids)) + ids
     probs = model.predict(np.array([ids]), verbose=0)[0]
