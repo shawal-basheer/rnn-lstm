@@ -47,6 +47,12 @@ def test_skips_padding_and_oov():
     assert words == ["jag", "tycker", "om", "te", "och"]
 
 
+def test_prefix_filters_words():
+    probs = [0.0, 0.05, 0.30, 0.10, 0.25, 0.20, 0.08, 0.02]
+    words = [p["word"] for p in top_predictions(probs, ID_TO_WORD, prefix="t")]
+    assert words == ["te", "tycker"]
+
+
 def test_prob_is_percent():
     result = top_predictions([0.0, 0.0, 0.25, 0.75], ID_TO_WORD, n=1)
     assert result[0]["word"] == "tycker"
