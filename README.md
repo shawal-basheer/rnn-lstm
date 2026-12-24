@@ -38,7 +38,25 @@ The model is an embedding layer (128), one LSTM layer (256 units), dropout and a
 
 ## Results
 
-RESULTS
+Trained for 10 epochs on about 10.5 million five-word windows from 1.1 million sentences, on a laptop CPU (about an hour per epoch).
+
+On the 105,490 held-out test windows:
+
+| Metric | Value |
+| --- | --- |
+| Loss | 4.911 |
+| Top-1 accuracy | 20.2% |
+| Top-5 accuracy | 39.2% |
+
+Some examples from evaluate.py:
+
+| Text | Top 5 next words |
+| --- | --- |
+| polisen söker efter en man | som, i, och, med, på |
+| regeringen har beslutat att | inte, ta, få, lägga, inleda |
+| enligt en ny undersökning från | som, den, och, en, är |
+
+Validation accuracy was still going up slightly at the last epoch, so more epochs or a bigger model would probably help a bit.
 
 ## Running it
 
